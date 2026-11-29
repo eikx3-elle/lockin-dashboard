@@ -91,6 +91,8 @@ h2{font-size:13px;font-weight:500;color:var(--tx2)}
 
 /* focus */
 .focus{display:flex;flex-direction:column;align-items:center;padding:40px 0 44px;gap:14px}
+.qbtn{margin-top:14px;font:500 12px var(--sans,inherit);color:var(--tx4);background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;transition:color .15s,border-color .15s}
+.qbtn:hover{color:var(--tx2);border-color:var(--line2)}
 .dg{display:inline-block;width:.6em;text-align:center}
 .mini .dg,.mini .cl{display:inline;width:auto;position:static}
 .sessdone{margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:640px}
@@ -1546,9 +1548,9 @@ function renderFocus(){
   <div class="focus">
     <div class="eyebrow">${fmtDay(today)}</div>
     <div class="clock ${st}" data-clock>00:00:00</div>
-    <div class="clock-sub">${sub}${st!=='idle'?` · <span class="lnk" data-act="timer-backdate" style="cursor:pointer;text-decoration:underline">change</span>`:''}</div>
+    <div class="clock-sub">${sub}</div>
     <div class="controls">${ctrls}</div>
-    ${st==='idle'?'<div style="margin-top:12px"><span class="muted" data-act="timer-backdate" style="font-size:12.5px;cursor:pointer;text-decoration:underline">Forgot to start? Set when you began</span></div>':''}
+    <button class="qbtn" data-act="timer-backdate">${st==='idle'?'Started earlier?':'Edit start time'}</button>
     ${st!=='idle'?(()=>{const L=tickedThisSession(t.firstStart);return L.length?`<div class="sessdone"><div class="eyebrow">Done this session · ${L.length}</div><div class="chips" style="justify-content:center">${L.map(x=>`<span class="chip">✓ ${esc(x.text)}<em>${esc(folderName(x.folderId))}</em></span>`).join('')}</div></div>`:`<div class="muted" style="font-size:12px;margin-top:14px">Tick items off in Checklists as you go. They’ll be added to this session.</div>`})():''}
     <div class="hint">SPACE  start / pause${st==='paused'?' · <span data-act="timer-reset" style="cursor:pointer;text-decoration:underline">reset</span>':''}</div>
   </div>
