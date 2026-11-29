@@ -973,6 +973,28 @@ const dayTotals=()=>{const t={};S.sessions.forEach(s=>{t[s.day]=(t[s.day]||0)+(s
 const T=()=>S.settings.timer||{running:false,acc:0,startedAt:null,firstStart:null};
 const elapsed=()=>{const t=T();return (t.acc||0)+(t.running&&t.startedAt?Date.now()-t.startedAt:0)};
 function startTimer(){const t=T(),now=Date.now();store.settings({timer:{running:true,acc:t.acc||0,startedAt:now,firstStart:t.firstStart||now}});render()}
+function backdateModal(){const t=T(),ms=elapsed(),st=t.running?'running':ms>0?'paused':'idle',now=new Date();
+  const d0=st==='idle'?new Date(Math.floor((now.getTime()-30*60e3)/(5*60e3))*5*60e3):new Date(t.firstStart);
+  modal(`<div class="eyebrow">${st==='idle'?'When did you start?':'Change start time'}</div>
+    <label>Started at<input type="time" id="bd-t" class="big" value="${pad(d0.getHours())}:${pad(d0.getMinutes())}"></label>
+    <div class="muted" id="bd-i" style="font-size:12.5px;min-height:16px"></div>
+    <div class="row-end"><button class="btn" data-a="c">Cancel</button><button class="btn pri" data-a="s">${st==='idle'?'Start from then':'Save'}</button></div>`,(d,close)=>{
+    const when=()=>{const v=$('#bd-t',d).value;if(!v)return null;const [H,M]=v.split(':').map(Number);const x=new Date();x.setHours(H,M,0,0);if(x.getTime()>Date.now()+60e3)x.setDate(x.getDate()-1);return x.getTime()};
+    const info=()=>{const w=when(),i=$('#bd-i',d);if(!w){i.textContent='';return}const mins=Math.round((Date.now()-w)/60e3);
+      const yd=new Date(w).getDate()!==new Date().getDate()?' (yesterday)':'';
+      if(mins>16*60){i.textContent='That’s more than 16 hours ago.';return}
+      if(st==='idle'){i.textContent=`The timer starts at ${Math.floor(mins/60)}h ${mins%60}m and keeps counting${yd}.`;return}
+      const dm=Math.round(((t.firstStart||w)-w)/60e3);i.textContent=dm===0?'No change.':`${dm>0?'Adds':'Removes'} ${Math.abs(dm)} min ${dm>0?'to':'from'} this session${yd}.`};
+    $('#bd-t',d).oninput=info;info();
+    d.querySelector('[data-a=c]').onclick=close;
+    const save=()=>{const w=when();if(!w)return;if(Date.now()-w>16*3600e3){toast('Pick a time within the last 16 hours');return}close();const t=T();
+      if(st==='idle')store.settings({timer:{running:true,acc:0,startedAt:w,firstStart:w}});
+      else{const delta=(t.firstStart||w)-w;// positive = started earlier than recorded
+        if(t.running)store.settings({timer:{...t,startedAt:Math.min(Date.now(),t.startedAt-delta),firstStart:w}});
+        else store.settings({timer:{...t,acc:Math.max(0,(t.acc||0)+delta),firstStart:w}})}
+      render();toast(`Timer counting from ${fmtTime(w)}`)};
+    d.querySelector('[data-a=s]').onclick=save;$('#bd-t',d).addEventListener('keydown',e=>{if(e.key==='Enter')save()});
+  })}
 function pauseTimer(){const t=T();if(!t.running)return;store.settings({timer:{running:false,acc:elapsed(),startedAt:null,firstStart:t.firstStart}});render()}
 function resetTimer(){store.settings({timer:{running:false,acc:0,startedAt:null,firstStart:null}});render()}
 function finishTimer(){
@@ -1524,8 +1546,9 @@ function renderFocus(){
   <div class="focus">
     <div class="eyebrow">${fmtDay(today)}</div>
     <div class="clock ${st}" data-clock>00:00:00</div>
-    <div class="clock-sub">${sub}</div>
+    <div class="clock-sub">${sub}${st!=='idle'?` · <span class="lnk" data-act="timer-backdate" style="cursor:pointer;text-decoration:underline">change</span>`:''}</div>
     <div class="controls">${ctrls}</div>
+    ${st==='idle'?'<div style="margin-top:12px"><span class="muted" data-act="timer-backdate" style="font-size:12.5px;cursor:pointer;text-decoration:underline">Forgot to start? Set when you began</span></div>':''}
     ${st!=='idle'?(()=>{const L=tickedThisSession(t.firstStart);return L.length?`<div class="sessdone"><div class="eyebrow">Done this session · ${L.length}</div><div class="chips" style="justify-content:center">${L.map(x=>`<span class="chip">✓ ${esc(x.text)}<em>${esc(folderName(x.folderId))}</em></span>`).join('')}</div></div>`:`<div class="muted" style="font-size:12px;margin-top:14px">Tick items off in Checklists as you go. They’ll be added to this session.</div>`})():''}
     <div class="hint">SPACE  start / pause${st==='paused'?' · <span data-act="timer-reset" style="cursor:pointer;text-decoration:underline">reset</span>':''}</div>
   </div>
@@ -3045,6 +3068,7 @@ document.addEventListener('click',async e=>{
       });break}
       if(serverMode){toast(cloudMode?'Your data syncs to your Claude account. Nightly backups go to D:\\LOCK IN.':'Your data lives in D:\\LOCK IN');break}if(FILES.study.dirty)await flush(FILES.study);showGate('new');break;
     case 'timer-start':startTimer();break;
+    case 'timer-backdate':backdateModal();break;
     case 'timer-pause':pauseTimer();break;
     case 'timer-finish':finishTimer();break;
     case 'timer-reset':if(await confirmBox('Reset the timer without logging?','Reset'))resetTimer();break;
