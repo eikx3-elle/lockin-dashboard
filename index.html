@@ -93,6 +93,13 @@ h2{font-size:13px;font-weight:500;color:var(--tx2)}
 .focus{display:flex;flex-direction:column;align-items:center;padding:40px 0 44px;gap:14px}
 .qbtn{margin-top:14px;font:500 12px var(--sans,inherit);color:var(--tx4);background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;transition:color .15s,border-color .15s}
 .qbtn:hover{color:var(--tx2);border-color:var(--line2)}
+.wcmp{display:flex;gap:6px}
+.wcmp>div{border:1px solid var(--line);border-radius:9px;padding:6px 9px;min-width:62px;display:flex;flex-direction:column;gap:1px}
+.wcmp i{font:normal 9.5px var(--mono);color:var(--tx4);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
+.wcmp b{font:600 16px 'Chakra Petch',sans-serif;font-feature-settings:'tnum'}
+.wcmp b small{font-size:10px;color:var(--tx3);margin-left:1px}
+.wcmp span{font:10px var(--mono);color:var(--tx4);white-space:nowrap}
+.wcmp .wd{border-color:var(--line2)}
 .dg{display:inline-block;width:.6em;text-align:center}
 .mini .dg,.mini .cl{display:inline;width:auto;position:static}
 .sessdone{margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:640px}
@@ -2302,6 +2309,15 @@ function renderTrainLog(){
 }
 /* food tracking is switched off (FOOD_TRACKING=false); all its code is kept below for later */
 const FOOD_TRACKING=false;
+// rolling weeks relative to today: last 7 days (today and the 6 before) vs the 7 days before that
+function wkCmp(){const t0=new Date(),k=i=>dayKey(addDays(t0,-i));
+  const inR=(a,b)=>S.weights.filter(w=>w.day>=k(b)&&w.day<=k(a));const av=l=>l.length?l.reduce((s,w)=>s+(+w.kg||0),0)/l.length:null;
+  const A=inR(0,6),B=inR(7,13),a=av(A),b=av(B);if(a==null&&b==null)return '';
+  const d=a!=null&&b!=null?a-b:null;
+  return `<div class="wcmp" title="Last 7 days: ${fmtShort(k(6))}–${fmtShort(k(0))} · Previous 7: ${fmtShort(k(13))}–${fmtShort(k(7))}">
+    <div><i>Last 7d</i><b>${a!=null?a.toFixed(1):'—'}</b><span>${A.length} weigh-in${A.length===1?'':'s'}</span></div>
+    <div><i>Prev 7d</i><b>${b!=null?b.toFixed(1):'—'}</b><span>${B.length} weigh-in${B.length===1?'':'s'}</span></div>
+    ${d!=null?`<div class="wd"><i>Change</i><b>${d>0.049?'+':d<-0.049?'−':'±'}${Math.abs(d).toFixed(1)}<small>kg</small></b><span>${Math.abs(d)<0.05?'steady':d<0?'↓ down':'↑ up'}</span></div>`:''}</div>`}
 function renderTrainWeigh(){
   const BF=FILES.body;
   if(!BF.handle&&mode!=='local')return renderBodyToday();
@@ -2330,9 +2346,9 @@ function renderTrainWeigh(){
         ${lastByType.length?`<div class="chips2" style="margin-bottom:4px">${lastByType.map(w=>`<span class="cbtn" data-act="wo-again" data-id="${w.id}" title="Start from your last ${esc(wtName(woType(w)))}">${esc(wtName(woType(w)))}</span>`).join('')}</div>`:''}
         ${wos.map(w=>woCard(w)).join('')||`<div class="empty">${k===tk?'Nothing logged today.':'Nothing logged this day.'}</div>`}
       </div>
-      <div class="card"><h2><span>Weigh-in</span>${avg7?`<span class="muted mono" style="font-size:12px">7-day avg ${avg7} kg</span>`:''}</h2>
+      <div class="card"><h2><span>Weigh-in</span></h2>
         <div class="qadd2"><input data-k="wt-kg" data-hold data-enter="wt-add" inputmode="decimal" placeholder="Weight in kg"><span></span><button class="btn sm" data-act="wt-add">Log</button></div>
-        ${last?`<div class="wbig">${last.kg}<small>kg · ${fmtShort(last.day)}</small></div>${spark}`:'<div class="empty">No weigh-ins yet. Daily weight jumps around, so the 7-day average is the number to watch.</div>'}
+        ${last?`<div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:nowrap"><div class="wbig">${last.kg}<small>kg · ${fmtShort(last.day)}</small></div>${wkCmp()}</div>${spark}`:'<div class="empty">No weigh-ins yet. Daily weight jumps around, so the 7-day average is the number to watch.</div>'}
         ${ws.length?`<div style="margin-top:10px">${ws.slice(-4).reverse().map(w=>`<div class="item"><span class="t">${fmtShort(w.day)}</span><span style="flex:1;cursor:pointer" data-act="wt-edit" data-id="${w.id}" title="Click to edit">${w.kg} kg</span><span class="x" data-act="wt-del" data-id="${w.id}">×</span></div>`).join('')}</div>`:''}
       </div>
   </div>
