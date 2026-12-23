@@ -569,6 +569,16 @@ nav .navsec:first-child{margin-top:0}
 .phcmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .phcmp img{width:100%;max-height:64vh;object-fit:contain;border-radius:10px;background:#0c0c0c}
 @media (max-width:700px){.phgrid{grid-template-columns:repeat(3,1fr);gap:6px}}
+.nbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.nbar button{font:500 13px var(--mono);color:var(--tx2);background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;line-height:1;min-width:34px}
+.nbar button:hover{color:var(--tx);border-color:var(--line2)}
+.nbar .sep{width:1px;background:var(--line);margin:2px 2px}
+.ned{min-height:320px;outline:none;font:15px/1.75 var(--mono);color:var(--tx);padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0f0f0f;white-space:pre-wrap;overflow-wrap:anywhere}
+.ned:focus{border-color:var(--line2)}
+.ned:empty::before{content:attr(data-ph);color:var(--tx4)}
+.ned s,.ned strike{text-decoration-thickness:2px;color:var(--tx2)}
+.ned .nt-title{font:700 19px/1.5 'Chakra Petch',sans-serif;text-decoration:underline;text-underline-offset:4px;margin:4px 0 6px}
+.ned hr{border:none;border-top:1px solid var(--line2);margin:12px 0}
 /* ===== single dashboard ===== */
 body.dash #app{display:block;height:auto;min-height:100vh}
 body.dash #side{display:none}
@@ -841,7 +851,7 @@ const todayKey=()=>dayKey(new Date());
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 /* ---------- state ---------- */
-const S={sessions:[],folders:[],tasks:[],events:[],plans:[],habits:[],quotes:[],solves:[],books:[],todos:[],reminders:[],food:[],photos:[],meals:[],workouts:[],weights:[],ingredients:[],recipes:[],weekplans:[],shops:[],expenses:[],groceries:[],settings:{},bodySettings:{},moneySettings:{}};
+const S={sessions:[],folders:[],tasks:[],events:[],plans:[],habits:[],quotes:[],solves:[],books:[],todos:[],reminders:[],notes:[],food:[],photos:[],meals:[],workouts:[],weights:[],ingredients:[],recipes:[],weekplans:[],shops:[],expenses:[],groceries:[],settings:{},bodySettings:{},moneySettings:{}};
 const COLS=['sessions','folders','tasks','events'];
 let mode='starting';
 const hasFS=typeof window.showSaveFilePicker==='function'&&typeof window.showOpenFilePicker==='function';
@@ -858,7 +868,7 @@ function toast(msg){const t=document.createElement('div');t.className='toast';t.
 async function safe(p){try{return await p}catch(e){console.error(e);toast(e&&e.code==='quota_exceeded'?'Storage is full':'Couldn’t save, try again');}}
 
 /* ---------- storage: two files (study + body) ---------- */
-const STUDY_COLS=['sessions','folders','tasks','events','plans','habits','quotes','solves','books','todos','reminders'];
+const STUDY_COLS=['sessions','folders','tasks','events','plans','habits','quotes','solves','books','todos','reminders','notes'];
 const BODY_COLS=['food','meals','workouts','weights','ingredients','recipes','weekplans','shops','photos'];
 const mkFile=(name,idbKey,cols,sk,suggested)=>({name,idbKey,cols,sk,suggested,handle:null,pending:null,lastWrite:0,saving:false,dirty:false,ops:[],timer:null,state:''});
 const FILES={study:mkFile('study','file',STUDY_COLS,'settings','lockin-work.json'),body:mkFile('body','bodyfile',BODY_COLS,'bodySettings','lockin-fitness.json'),money:mkFile('money','moneyfile',['expenses','groceries'],'moneySettings','lockin-money.json')};
@@ -1170,6 +1180,7 @@ function render(){
   // While you're typing in the day plan, don't rebuild the page: replacing the textarea makes phone keyboards
   // drop out of number / caps mode. Update the sidebar and timeline only, and do the full render when you leave the box.
   const ae=document.activeElement;
+  if(ae&&ae.dataset&&ae.dataset.note){renderLater=true;return}
   if(ae&&ae.dataset&&ae.dataset.plan&&document.getElementById('main').contains(ae)){
     renderLater=true;$('#side').innerHTML=renderSide();const w=$('#tl-wrap');if(w)w.innerHTML=timelineHtml(ae.dataset.plan);return}
   renderLater=false;
@@ -1197,16 +1208,62 @@ function quoteModal(){modal(`<div class="eyebrow">Your quote</div><textarea id="
   <div class="muted" style="font-size:12px">The part after “, but” shows brighter.</div>
   <div class="row-end"><button class="btn" data-a="c">Cancel</button><button class="btn pri" data-a="s">Save</button></div>`,(d,close)=>{
   d.querySelector('[data-a=c]').onclick=close;d.querySelector('[data-a=s]').onclick=()=>{const v=$('#q-t',d).value.trim();close();store.settings({quote:v})};setTimeout(()=>$('#q-t',d).focus(),30)})}
+/* ---------- to-do note editor ---------- */
+const NOTE_SEED=['✅ Add Full Assembly','✅ Fix Battery Cylinder Mount','✅ Add Actuator Cylinder Mount','✅ Elec Mounts + Holes','✅ Nose Mount Holes','✅ Tail Mount Holes','✅ Cap Mount Holes','✅ Cap Antenna Mount','✅ Actuator-Base Frame Mount','❌ Battery Cylinder Bottom Mount','','❌ Recheck all the mounts']
+  .map(l=>`<div>${l?(l.startsWith('✅')?'<s>'+esc(l)+'</s>':esc(l)):'<br>'}</div>`).join('');
+function noteClean(html){const doc=new DOMParser().parseFromString('<div>'+(html||'')+'</div>','text/html');const OK={DIV:1,BR:1,S:1,STRIKE:1,B:1,STRONG:1,U:1,I:1,EM:1,HR:1,SPAN:1,P:1};
+  const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3)return;if(c.nodeType!==1||!OK[c.tagName]){if(c.nodeType===1){walk(c);c.replaceWith(...c.childNodes)}else c.remove();return}
+    const cls=c.classList.contains('nt-title')?'nt-title':'';[...c.attributes].forEach(a=>c.removeAttribute(a.name));if(cls)c.className=cls;walk(c)})};
+  const root=doc.body.firstChild;walk(root);return root.innerHTML}
+let noteT=null;
+function noteSave(ed){clearTimeout(noteT);const html=noteClean(ed.innerHTML);const n=S.notes.find(x=>x.id==='todo');if(n&&n.html===html)return;store.put('notes','todo',{html,updatedAt:Date.now()});const st=$('#nt-st');if(st)st.textContent='saved '+fmtTime(Date.now())}
+function noteLine(ed){const sel=getSelection();if(!sel.rangeCount)return null;let n=sel.anchorNode;if(!ed.contains(n))return null;
+  if(n===ed){n=ed.childNodes[Math.max(0,sel.anchorOffset-1)]||null;if(!n){const d=document.createElement('div');d.innerHTML='<br>';ed.appendChild(d);return d}}
+  while(n.parentNode!==ed)n=n.parentNode;
+  if(n.nodeType===3||n.tagName!=='DIV'){const d=document.createElement('div');n.replaceWith(d);d.appendChild(n);
+    // place caret back inside
+    const r=document.createRange();r.selectNodeContents(d);r.collapse(false);sel.removeAllRanges();sel.addRange(r);return d}
+  return n}
+function caretEnd(el){const r=document.createRange(),s=getSelection();r.selectNodeContents(el);r.collapse(false);s.removeAllRanges();s.addRange(r)}
+function firstText(el){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode()))if(t.nodeValue.length)return t;return null}
+function noteMark(ed,mark){const line=noteLine(ed);if(!line)return;const other=mark==='✅'?'❌':'✅';const t=firstText(line);
+  const txt=t?t.nodeValue:'';
+  if(t&&txt.startsWith(mark)){t.nodeValue=txt.slice(mark.length).replace(/^ /,'')}
+  else if(t&&txt.startsWith(other)){t.nodeValue=mark+txt.slice(other.length)}
+  else if(t){t.nodeValue=mark+' '+txt}
+  else{line.innerHTML='';line.appendChild(document.createTextNode(mark+' '))}
+  caretEnd(line)}
+function noteStrike(ed){const sel=getSelection();
+  if(sel.rangeCount&&!sel.isCollapsed&&ed.contains(sel.anchorNode)){document.execCommand('strikeThrough');return}
+  const line=noteLine(ed);if(!line)return;const s=line.querySelector(':scope > s, :scope > strike');
+  if(s&&s.textContent===line.textContent){line.innerHTML=s.innerHTML}else{line.querySelectorAll('s,strike').forEach(x=>x.replaceWith(...x.childNodes));line.innerHTML=`<s>${line.innerHTML}</s>`}
+  caretEnd(line)}
+function noteTitle(ed){const line=noteLine(ed);if(!line)return;line.classList.toggle('nt-title');if(!line.className)line.removeAttribute('class');caretEnd(line)}
+function noteHr(ed){const line=noteLine(ed)||ed.lastChild;const hr=document.createElement('hr'),nd=document.createElement('div');nd.innerHTML='<br>';
+  if(line&&line.parentNode===ed){line.after(hr);hr.after(nd)}else{ed.appendChild(hr);ed.appendChild(nd)}caretEnd(nd)}
+document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('[data-nb]');if(b)e.preventDefault()},true);// keep the caret in the note
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nb]');if(!b)return;const ed=$('.ned[data-note]');if(!ed)return;
+  if(document.activeElement!==ed){ed.focus();if(!ed.contains(getSelection().anchorNode))caretEnd(ed.lastChild||ed)}
+  try{document.execCommand('defaultParagraphSeparator',false,'div')}catch(_){}
+  ({yes:()=>noteMark(ed,'✅'),no:()=>noteMark(ed,'❌'),strike:()=>noteStrike(ed),title:()=>noteTitle(ed),hr:()=>noteHr(ed)})[b.dataset.nb]();
+  clearTimeout(noteT);noteT=setTimeout(()=>noteSave(ed),600)});
+document.addEventListener('input',e=>{const ed=e.target;if(!ed.dataset||!ed.dataset.note)return;
+  // a new line shouldn't inherit strike-through or title styling from the line it was split from
+  if(e.inputType==='insertParagraph'){const line=noteLine(ed);const clean=l=>{if(l&&l.nodeType===1&&l.textContent===''){l.innerHTML='<br>';l.removeAttribute('class');return true}};
+    if(line){if(clean(line))caretEnd(line);else clean(line.previousSibling)}}
+  clearTimeout(noteT);noteT=setTimeout(()=>noteSave(ed),700)});
+document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.note){try{document.execCommand('defaultParagraphSeparator',false,'div')}catch(_){}}});
+document.addEventListener('focusout',e=>{const ed=e.target;if(!ed.dataset||!ed.dataset.note)return;noteSave(ed);setTimeout(()=>{if(renderLater&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.note))render()},0)});
+document.addEventListener('paste',e=>{const ed=e.target.closest&&e.target.closest('[data-note]');if(!ed)return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)});
 /* ---------- single dashboard: to-do, reminders, weight ---------- */
 let showDoneRem=false;
 function renderDash(){
   const st=FILES.study,sync=ghMode?`<span class="dsync"><i></i><span data-save="study">${st.state||'Saved'}</span></span>`:`<span class="dsync" data-act="switch-file" style="cursor:pointer"><i></i>${mode==='file'?'<span data-save="study">'+(st.state||'Saved')+'</span>':'this browser only'}</span>`;
-  // to-do
-  const td=S.todos.slice().sort((a,b)=>(a.order??a.createdAt)-(b.order??b.createdAt));
-  const todo=`<div class="card todo"><h2><span>To do</span><span class="muted mono" style="font-size:12px">${td.filter(t=>t.done).length}/${td.length}</span></h2>
-    <div class="tdadd"><input data-k="td-new" data-hold data-enter6="td-add" placeholder="Add a task" autocomplete="off"><button class="btn sm" data-act="td-add">Add</button></div>
-    ${td.map(t=>`<div class="tdi ${t.done?'done':''}"><span class="tdm ${t.done?'yes':'no'}" data-act="td-tog" data-id="${t.id}">${t.done?'✓':'✕'}</span><span class="tdt" data-act="td-edit" data-id="${t.id}">${esc(t.text)}</span><span class="x" data-act="td-del" data-id="${t.id}">×</span></div>`).join('')||'<div class="empty" style="padding:6px 4px">Nothing yet. Add your first task.</div>'}
-    ${td.some(t=>t.done)?'<div style="margin-top:10px;text-align:right"><button class="ghost" data-act="td-clear">Clear done</button></div>':''}</div>`;
+  // to-do: a notes-style editor
+  const note=S.notes.find(n=>n.id==='todo');
+  const todo=`<div class="card"><h2><span>To do</span><span class="muted mono" style="font-size:11px" id="nt-st">${note&&note.updatedAt?'saved '+fmtTime(note.updatedAt):''}</span></h2>
+    <div class="nbar"><button data-nb="title" title="Make this line a title (bold + underline)"><b><u>T</u></b></button><span class="sep"></span><button data-nb="yes" title="Tick">✅</button><button data-nb="no" title="Cross">❌</button><button data-nb="strike" title="Strike through"><s>S</s></button><span class="sep"></span><button data-nb="hr" title="Section line">―</button></div>
+    <div class="ned" contenteditable="true" spellcheck="false" data-note="todo" data-ph="Type your list…">${noteClean(note?note.html:NOTE_SEED)}</div></div>`;
   // reminders
   const now=Date.now(),tk=todayKey();
   const whenTs=r=>r.date?new Date(r.date+'T'+(r.time||'23:59')).getTime():Infinity;
