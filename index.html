@@ -1215,6 +1215,17 @@ function noteClean(html){const doc=new DOMParser().parseFromString('<div>'+(html
   const walk=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3)return;if(c.nodeType!==1||!OK[c.tagName]){if(c.nodeType===1){walk(c);c.replaceWith(...c.childNodes)}else c.remove();return}
     const cls=c.classList.contains('nt-title')?'nt-title':'';[...c.attributes].forEach(a=>c.removeAttribute(a.name));if(cls)c.className=cls;walk(c)})};
   const root=doc.body.firstChild;walk(root);return root.innerHTML}
+const NOTE_MINOR=new Set(['a','an','the','and','but','or','nor','for','so','yet','as','at','by','in','of','on','to','up','via','per','vs','with','from','into','onto','off']);
+function noteCapWord(ed,t,end,line){let st=end;while(st>0&&/[A-Za-z'’\-]/.test(t.nodeValue[st-1]))st--;if(st>=end)return;
+  const w=t.nodeValue.slice(st,end),c=w[0];if(!/[a-z]/.test(c))return;
+  let pre;if(line){const r=document.createRange();r.setStart(line,0);r.setEnd(t,st);pre=r.toString()}else pre=t.nodeValue.slice(0,st);const first=!pre.replace(/[✅❌\s]/g,'').length;
+  if(!first&&NOTE_MINOR.has(w.toLowerCase()))return;
+  t.replaceData(st,1,c.toUpperCase())}
+function noteCap(ed,back){const s=getSelection();if(!s.rangeCount)return;const n=s.anchorNode;if(!n||n.nodeType!==3||!ed.contains(n))return;
+  const end=s.anchorOffset-back;if(end<=0)return;let line=n;while(line&&line.parentNode!==ed)line=line.parentNode;
+  noteCapWord(ed,n,end,line&&line.nodeType===1?line:null)}
+function noteCapLineEnd(line){const w=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);let t,last=null;while((t=w.nextNode()))if(t.nodeValue.length)last=t;if(!last)return;
+  let end=last.nodeValue.length;while(end>0&&/[\s.,!?;:)\]]/.test(last.nodeValue[end-1]))end--;noteCapWord(null,last,end,line)}
 let noteT=null;
 function noteSave(ed){clearTimeout(noteT);const html=noteClean(ed.innerHTML);const n=S.notes.find(x=>x.id==='todo');if(n&&n.html===html)return;store.put('notes','todo',{html,updatedAt:Date.now()});const st=$('#nt-st');if(st)st.textContent='saved '+fmtTime(Date.now())}
 function noteLine(ed){const sel=getSelection();if(!sel.rangeCount)return null;let n=sel.anchorNode;if(!ed.contains(n))return null;
@@ -1248,6 +1259,9 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   ({yes:()=>noteMark(ed,'✅'),no:()=>noteMark(ed,'❌'),strike:()=>noteStrike(ed),title:()=>noteTitle(ed),hr:()=>noteHr(ed)})[b.dataset.nb]();
   clearTimeout(noteT);noteT=setTimeout(()=>noteSave(ed),600)});
 document.addEventListener('input',e=>{const ed=e.target;if(!ed.dataset||!ed.dataset.note)return;
+  // Title-case as you type: capitalise each finished word, except small joining words (unless they start the line)
+  if(e.inputType==='insertText'&&e.data&&/[\s.,!?;:)\]]/.test(e.data))noteCap(ed,1);
+  if(e.inputType==='insertParagraph'){const l=noteLine(ed),pv=l&&l.previousSibling;if(pv&&pv.nodeType===1)noteCapLineEnd(pv)}
   // a new line shouldn't inherit strike-through or title styling from the line it was split from
   if(e.inputType==='insertParagraph'){const line=noteLine(ed);const clean=l=>{if(l&&l.nodeType===1&&l.textContent===''){l.innerHTML='<br>';l.removeAttribute('class');return true}};
     if(line){if(clean(line))caretEnd(line);else clean(line.previousSibling)}}
@@ -1263,7 +1277,7 @@ function renderDash(){
   const note=S.notes.find(n=>n.id==='todo');
   const todo=`<div class="card"><h2><span>To do</span><span class="muted mono" style="font-size:11px" id="nt-st">${note&&note.updatedAt?'saved '+fmtTime(note.updatedAt):''}</span></h2>
     <div class="nbar"><button data-nb="title" title="Make this line a title (bold + underline)"><b><u>T</u></b></button><span class="sep"></span><button data-nb="yes" title="Tick">✅</button><button data-nb="no" title="Cross">❌</button><button data-nb="strike" title="Strike through"><s>S</s></button><span class="sep"></span><button data-nb="hr" title="Section line">―</button></div>
-    <div class="ned" contenteditable="true" spellcheck="false" data-note="todo" data-ph="Type your list…">${noteClean(note?note.html:NOTE_SEED)}</div></div>`;
+    <div class="ned" contenteditable="true" spellcheck="false" autocapitalize="sentences" data-note="todo" data-ph="Type your list…">${noteClean(note?note.html:NOTE_SEED)}</div></div>`;
   // reminders
   const now=Date.now(),tk=todayKey();
   const whenTs=r=>r.date?new Date(r.date+'T'+(r.time||'23:59')).getTime():Infinity;
